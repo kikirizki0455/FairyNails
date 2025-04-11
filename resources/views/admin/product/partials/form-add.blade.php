@@ -37,8 +37,10 @@
 
 <!-- Deskripsi -->
 <div class="space-y-2 md:col-span-2">
-    <label class="block text-sm font-medium text-gray-700">Deskripsi Produk</label>
-    <textarea name="description" id="description" rows="4"
+    <label class="block text-sm font-medium text-gray-700">
+        Deskripsi Produk <span class="text-red-500">*</span>
+    </label>
+    <textarea name="description" id="description" rows="4" required
         class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-[#FF8FA4] focus:border-[#FF8FA4] transition duration-300"
         placeholder="Masukkan deskripsi produk"></textarea>
     @error('description')

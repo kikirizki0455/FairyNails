@@ -22,7 +22,10 @@
                     class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#ff8fa4] bg-white rounded-md hover:text-[#292352] transition duration-150 ease-in-out">
                     <!-- Avatar User -->
                     <img src="{{ asset('assets/icon/user.png') }}" alt="User" class="w-6 h-6">
-                    <span class="text-sm sm:text-base">{{ Auth::user()->name }}</span>
+                    <span class="text-sm sm:text-base">
+                        FN{{ str_pad(Auth::user()->id, 4, '0', STR_PAD_LEFT) }} - {{ Auth::user()->name }}
+                    </span>
+                    
                 </button>
             </x-slot>
 

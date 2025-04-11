@@ -82,6 +82,33 @@ public function redemptions(): HasMany
     {
         return $this->hasMany(Cart::class);
     }
+public function getLevelFromXP()
+{
+    $xp = $this->exp;
+
+    if ($xp <= 1000) {
+        return 'Bronze';
+    } elseif ($xp <= 3000) {
+        return 'Silver';
+    } elseif ($xp <= 7000) {
+        return 'Gold';
+    } else {
+        return 'Platinum';
+    }
+}
+
+public function updateLevelFromXP()
+{
+    // Hitung level berdasarkan XP
+    $newLevel = $this->getLevelFromXP();
+
+    // Cek apakah level berubah
+    if ($this->level !== $newLevel) {
+        $this->level = $newLevel;
+        $this->save(); // Simpan ke database hanya jika level berubah
+    }
+}
+
 
     public function getDiscountLevel()
 {
@@ -95,7 +122,10 @@ public function redemptions(): HasMany
         return ['level' => 'Platinum', 'discount' => 8];
     }
 
-    return ['level' => 'bronze', 'discount' => 0]; // Jika tidak masuk kategori
+    return ['level' => 'bronze', 'discount' => null]; // Jika tidak masuk kategori
 }
+
+
+
 
 }

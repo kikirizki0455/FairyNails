@@ -16,7 +16,7 @@
                 <x-heading title="Address" class="text-center md:text-left" />
                 <div class="space-y-2 ">
                     <p class="text-sm md:text-base text-center">
-                        Jl Suplier 5 no 3 rt 11 Rw 5 Kelurahan rancaekek kencana kecamatan rancaekek kab bandung
+                        Jl. Kaktus I No.75, Rancaekek Wetan, Kec. Rancaekek, Kabupaten Bandung, Jawa Barat
                     </p>
 
                     <!-- Contact Info -->
@@ -35,7 +35,7 @@
                         <div class="flex items-center gap-2 justify-center">
                             <img data-src="{{ asset('assets/icon/Email.png') }}" class="lazyload w-5 h-5 object-contain"
                                 alt="email icon">
-                            <span class="text-sm md:text-base">email@fairynails.com</span>
+                            <span class="text-sm md:text-base">fairynailsid@gmail.com</span>
                         </div>
                     </div>
                 </div>
@@ -44,7 +44,7 @@
             <!-- Social Media Section -->
             <div class="space-y-4">
                 <x-heading title="Follow" class="text-center md:text-left" />
-                <div class="space-y-5  flex flex-col justify-center">
+                <div class="space-y-5 flex flex-col justify-center">
                     <div class="flex items-center gap-1 m-auto">
                         <img data-src="{{ asset('assets/icon/Instagram.png') }}" class="lazyload w-5 h-5 object-contain"
                             alt="instagram icon">
@@ -58,8 +58,34 @@
                         <a href="https://www.tiktok.com/@fairynailsid?_t=ZS-8smGZZjPnzW&_r=1"
                             class="text-sm md:text-base hover:underline">@fairynailsid</a>
                     </div>
+
+                    <!-- Google Maps -->
+                    <div class="flex items-center gap-2 m-auto">
+                        <img data-src="{{ asset('assets/icon/maps.png') }}" class="lazyload w-5 h-5 object-contain"
+                            alt="google maps icon">
+                        <a href="https://maps.app.goo.gl/4chSE3pzUHnVDYni6"
+                            class="text-sm md:text-base hover:underline">Google
+                            Maps</a>
+                    </div>
+
+                    <!-- Pinterest -->
+                    <div class="flex items-center gap-2 m-auto">
+                        <img data-src="{{ asset('assets/icon/pinterest.svg') }}" class="lazyload w-5 h-5 object-contain"
+                            alt="pinterest icon">
+                        <a href="https://pin.it/4RIM2qspK"
+                            class="text-sm md:text-base hover:underline">@fairynailsid</a>
+                    </div>
+
+                    <div class="flex items-center gap-2 m-auto">
+                        <img data-src="{{ asset('assets/icon/shoppe.png') }}" class="lazyload w-5 h-5 object-contain"
+                            alt="pinterest icon">
+                        <a href="https://shopee.co.id/fairynailsid" class="text-sm md:text-base hover:underline">@Fairy
+                            Nails</a>
+                    </div>
                 </div>
             </div>
+
+
         </div>
 
         <!-- Copyright Section -->

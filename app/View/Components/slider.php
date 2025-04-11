@@ -17,6 +17,6 @@ class slider extends Component
 
     public function render()
     {
-        return view('components.sidebar');
+        return view('components.slider');
     }
 }

@@ -26,7 +26,7 @@
     </a>
     <a href="{{ route('admin.user-validation.index') }}"
         class="flex items-center py-2.5 px-3 rounded transition duration-200 hover:bg-[#292352]">
-        <img src="{{ asset('assets/icon/user.png') }}" alt="member" class="w-6 h-6">
+        <img src="{{ asset('assets/icon/validation.png') }}" alt="member" class="w-6 h-6">
         <span x-show="!$store.sidebar.collapsed" class="ml-3">Validation User</span>
     </a>
 </nav>

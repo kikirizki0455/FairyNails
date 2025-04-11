@@ -11,13 +11,13 @@
 
     <div class="absolute inset-0">
         <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
-            data-src="{{ asset('assets/images/carrousel.jpg') }}"
+            data-src="{{ asset('assets/images/Carousel.jpeg') }}"
             class="lazyload w-full h-full object-cover transition-opacity duration-300" x-on:load="imageLoaded = true"
             style="opacity: 0" x-bind:style="imageLoaded ? 'opacity: 1' : 'opacity: 0'" alt="Hero Background">
     </div>
 
     {{-- overlay dan konten --}}
-    <div class="absolute inset-0 flex flex-col items-center justify-center text-white bg-black/30"
+    <div class="absolute inset-0 flex flex-col items-center justify-center text-white bg-black/10"
         x-bind:class="{ 'opacity-0': !imageLoaded, 'opacity-100': imageLoaded }"
         class="trasiition-opacity duration-500">
         <div class="w-full sm:w-3/4 lg:w-1/2 flex flex-col justify-start text-center sm:text-left">

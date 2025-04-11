@@ -1,8 +1,9 @@
 @extends('layouts.admin')
 
-@section('title', 'Product | Fairy Nails')
-
+@section('title', 'Member | Fairy Nails')
 @section('content')
+
+
     <div class="w-full min-h-screen bg-gray-100">
         <div class="container mx-auto px-4 sm:px-8 py-8 max-w-screen-xl">
 

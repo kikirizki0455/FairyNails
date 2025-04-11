@@ -4,7 +4,7 @@
             <div
                 class="bg-gray-50 p-3 sm:p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 sm:gap-0">
                 <div>
-                    <div class="text-gray-500 text-xs sm:text-sm">ID Pesanan: #{{ $transaction->id }}</div>
+                    <div class="text-gray-500 text-xs sm:text-sm">ID Pesanan: {{ $transaction->invoice_number }}</div>
                     <div class="text-gray-500 text-xs sm:text-sm">
                         {{ date('d M Y, H:i', strtotime($transaction->created_at)) }}</div>
                 </div>

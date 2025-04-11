@@ -1,73 +1,89 @@
 <?php
 
-namespace App\Exports;
+namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Controller;
 use App\Models\Transaction;
-use Illuminate\Support\Collection;
-use Maatwebsite\Excel\Concerns\FromCollection;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use Maatwebsite\Excel\Concerns\WithMapping;
-use Maatwebsite\Excel\Concerns\WithStyles;
+use App\Models\Transactions;
+use Illuminate\Http\Request;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
-class TransactionsExport implements FromCollection, WithHeadings, WithMapping, WithStyles, ShouldAutoSize
+class TransactionExportController extends Controller
 {
-    protected $transactions;
-
-    public function __construct(Collection $transactions)
+    public function export(Request $request)
     {
-        $this->transactions = $transactions;
-    }
+        // Validasi input transaksi yang dipilih
+        $selectedTransactions = $request->input('selected_transactions', []);
+        
+        // Query transaksi yang dipilih
+        $transactions = $selectedTransactions 
+            ? Transactions::with('user', 'userVoucher.voucher')->whereIn('id', $selectedTransactions)->get()
+            : Transactions::with('user', 'userVoucher.voucher')->get();
 
-    /**
-     * @return Collection
-     */
-    public function collection()
-    {
-        return $this->transactions;
-    }
+        // Buat spreadsheet baru
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
 
-    /**
-     * @return array
-     */
-    public function headings(): array
-    {
-        return [
+        // Tambahkan header dengan styling
+        $headers = [
             'ID',
-            'Pelanggan',
-            'Total',
-            'Voucher',
-            'Point',
-            'Status Pembayaran',
-            'Tanggal',
+            'Nomor Invoice', 
+            'Pelanggan', 
+            'Total', 
+            'Voucher', 
+            'Point', 
+            'Status Pembayaran', 
+            'Tanggal'
         ];
-    }
+        
+        // Cara Modern dengan Named Ranges
+        $sheet->fromArray($headers, null, 'A1');
 
-    /**
-     * @param Transaction $transaction
-     * @return array
-     */
-    public function map($transaction): array
-    {
-        return [
-            '#' . $transaction->id,
-            $transaction->user->name ?? 'N/A',
-            'Rp ' . number_format($transaction->total_amount, 0, ',', '.'),
-            ucfirst(str_replace('_', ' ', $transaction->userVoucher?->voucher?->type ?? 'Tanpa Voucher')),
-            $transaction->points_earned . ' pts',
-            ucfirst($transaction->payment_status),
-            $transaction->created_at->format('d M Y H:i'),
-        ];
-    }
+        // Styling header
+        $sheet->getStyle('A1:H1')->getFont()->setBold(true);
+        $sheet->getStyle('A1:H1')->getFill()
+            ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+            ->getStartColor()->setARGB('DDDDDDDD');
 
-    /**
-     * @param Worksheet $sheet
-     */
-    public function styles(Worksheet $sheet)
-    {
-        return [
-            1 => ['font' => ['bold' => true]],
-        ];
+        // Tulis data transaksi
+        $data = $transactions->map(function($transaction) {
+            return [
+                $transaction->id,
+                $transaction->invoice_number,
+                $transaction->user?->name ?? 'N/A',
+                $transaction->total_amount,
+                ucfirst(str_replace('_', ' ', $transaction->userVoucher?->voucher?->type ?? 'Tanpa Voucher')),
+                $transaction->points_earned,
+                ucfirst($transaction->payment_status),
+                $transaction->created_at->format('d M Y H:i')
+            ];
+        })->toArray();
+
+        // Tambahkan data ke spreadsheet mulai dari baris ke-2
+        $sheet->fromArray($data, null, 'A2');
+
+        // Auto-size kolom
+        foreach (range('A', 'H') as $columnID) {
+            $sheet->getColumnDimension($columnID)->setAutoSize(true);
+        }
+
+        // Simpan file
+        $filename = 'Laporan_Transaksi_' . now()->format('YmdHis') . '.xlsx';
+        $filepath = storage_path('app/exports/' . $filename);
+        
+        // Pastikan direktori ada
+        if (!file_exists(storage_path('app/exports'))) {
+            mkdir(storage_path('app/exports'), 0755, true);
+        }
+
+        $writer = new Xlsx($spreadsheet);
+        $writer->save($filepath);
+
+        // Download file
+        return response()->download($filepath, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
     }
 }

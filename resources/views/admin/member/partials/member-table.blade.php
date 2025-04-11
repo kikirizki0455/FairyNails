@@ -1,7 +1,7 @@
 <table class="min-w-full">
-
     <thead class="bg-gray-50">
         <tr>
+            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">ID</th>
             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Points</th>
             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Exp</th>
@@ -14,6 +14,9 @@
     <tbody class="divide-y divide-gray-200">
         @forelse ($users as $user)
             <tr>
+                <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm font-medium text-gray-900">FN{{ str_pad($user->id, 4, '0', STR_PAD_LEFT) }}</div>
+                </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center">
                         <div class="ml-4">
@@ -70,7 +73,7 @@
             </tr>
         @empty
             <tr>
-                <td colspan="7" class="px-6 py-4 text-center text-gray-500">
+                <td colspan="8" class="px-6 py-4 text-center text-gray-500">
                     Tidak ada data member yang ditemukan
                 </td>
             </tr>

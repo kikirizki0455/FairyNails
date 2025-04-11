@@ -3,8 +3,12 @@
         <div class="bg-white rounded-lg shadow-sm p-4 border border-gray-200">
             <!-- Bagian Informasi Pengguna -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <!-- Kolom Kiri: Nama, Poin, Exp, Level -->
+                <!-- Kolom Kiri: ID, Nama, Poin, Exp, Level -->
                 <div>
+                    <div class="mb-2">
+                        <span class="text-xs text-gray-500">ID:</span>
+                        <div class="text-sm text-gray-800 font-semibold">FN{{ str_pad($user->id, 4, '0', STR_PAD_LEFT) }}</div>
+                    </div>
                     <div class="mb-2">
                         <span class="text-xs text-gray-500">Name:</span>
                         <div class="text-md font-medium text-gray-900">{{ $user->name }}</div>
@@ -73,27 +77,3 @@
         </div>
     @endforelse
 </div>
-
-<!-- Pagination -->
-<div class="mt-4">
-    {{ $users->links() }}
-</div>
-<script>
-    function filterByLevel(level) {
-        const url = new URL(window.location.href);
-
-        if (level) {
-            url.searchParams.set('level', level);
-        } else {
-            url.searchParams.delete('level');
-        }
-
-        // Pertahankan parameter pencarian jika ada
-        const searchParam = url.searchParams.get('search');
-        if (searchParam && searchParam.trim() !== '') {
-            url.searchParams.set('search', searchParam);
-        }
-
-        window.location.href = url.toString();
-    }
-</script>

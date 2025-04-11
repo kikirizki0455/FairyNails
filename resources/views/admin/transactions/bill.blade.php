@@ -5,12 +5,13 @@
 @section('content')
     <div class="container mx-auto px-4 sm:px-8 py-8 max-w-screen-xl">
         <div class="flex items-center justify-between mb-8">
-            <h1 class="text-sm font-bold text-[#FF8FA4]">
-                <span class="bg-[#FF8FA4] text-white p-2 rounded-lg shadow-md">Detail Transaksi
-                    #{{ $transaction->id }}</span>
+            <h1 class="text-lg font-bold text-[#FF8FA4]">
+                <span class="bg-[#FF8FA4] text-xs text-white p-2 rounded-lg shadow-md">Detail Transaksi
+                </span>
+
             </h1>
             <a href="{{ route('admin.transactions') }}"
-                class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-2 px-4 rounded-lg transition duration-300 flex items-center">
+                class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-2 px-4 rounded-lg transition duration-300 flex items-center text-xs">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
                     <path fill-rule="evenodd"
                         d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z"
@@ -29,42 +30,54 @@
             <div class="p-3 sm:p-4 md:p-6">
                 @php
                     // Hitung total diskon dan subtotal
-                    $totalSubtotal = 0;
+                    $totalPrice = 0;
                     $totalDiscount = 0;
                     $voucherDiscount = 0;
+                    $totalSubtotal = 0;
+                    $totalItems = 0;
 
+                    // Hitung total harga dan jumlah item
                     foreach ($transaction->transactionDetails as $detail) {
-                        $price = $detail->price * $detail->quantity;
-                        $discount = $detail->discount;
-
-                        // Jika menggunakan voucher dan produk sesuai kategori
+                        $itemPrice = $detail->price * $detail->quantity;
+                        $itemDiscount = 0;
+                        
+                        // Cek diskon per item
+                        if ($detail->discount > 0) {
+                            $itemDiscount = $itemPrice * ($detail->discount / 100);
+                        }
+                        
+                        // Cek apakah ada diskon voucher untuk kategori produk ini
                         if ($transaction->voucher && $transaction->voucher->type === 'percentage_discount') {
                             if ($detail->product->category === $transaction->voucher->product_category) {
-                                $discount = $transaction->voucher->value;
+                                $itemDiscount = $itemPrice * ($transaction->voucher->value / 100);
                             }
                         }
-
-                        $itemDiscount = $price * ($discount / 100);
-                        $totalSubtotal += $price - $itemDiscount;
+                        
+                        $itemSubtotal = $itemPrice - $itemDiscount;
+                        
+                        $totalPrice += $itemPrice;
                         $totalDiscount += $itemDiscount;
+                        $totalSubtotal += $itemSubtotal;
+                        $totalItems += $detail->quantity;
                     }
 
-                    // Hitung diskon voucher jika ada
-                    if ($transaction->voucher) {
-                        if ($transaction->voucher->type === 'percentage_discount') {
-                            $voucherDiscount = $totalSubtotal * ($transaction->voucher->value / 100);
-                        }
+                    // Hitung diskon voucher global (jika ada dan berbeda dari diskon per kategori)
+                    if ($transaction->voucher && $transaction->voucher->type === 'fixed_discount') {
+                        $voucherDiscount = $transaction->voucher->value;
                         $totalSubtotal -= $voucherDiscount;
                     }
+                    
+                    // Pastikan total tidak negatif
+                    $totalSubtotal = max(0, $totalSubtotal);
                 @endphp
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 md:gap-6">
                     <div class="space-y-2 sm:space-y-3 md:space-y-4">
                         <div>
-                            <h3 class="text-xs sm:text-sm font-medium text-gray-500">ID Transaksi</h3>
+                            <h3 class="text-xs sm:text-sm font-medium text-gray-500">Invoice</h3>
                             <p
                                 class="mt-0.5 sm:mt-1 text-sm sm:text-base md:text-lg font-semibold text-gray-900 break-words">
-                                #{{ $transaction->id }}</p>
+                                {{ $transaction->invoice_number }}</p>
                         </div>
                         <div>
                             <h3 class="text-xs sm:text-sm font-medium text-gray-500">Nama Pelanggan</h3>
@@ -151,7 +164,6 @@
         </div>
 
         <!-- Detail Item Transaksi -->
-        <!-- Detail Item Transaksi -->
         <div class="bg-white rounded-lg shadow-lg overflow-hidden mb-4 sm:mb-6">
             {{-- header --}}
             <div class="px-3 sm:px-4 md:px-6 py-3 sm:py-4 border-b bg-gradient-to-r from-[#FF8FA4] to-[#F542C8]">
@@ -204,7 +216,8 @@
                                     $discount = $transaction->voucher->value;
                                 }
 
-                                $subtotal = $price - $price * ($discount / 100);
+                                $itemDiscount = $price * ($discount / 100);
+                                $subtotal = $price - $itemDiscount;
                             @endphp
 
                             <tr>
@@ -258,7 +271,8 @@
                             $discount = $transaction->voucher->value;
                         }
 
-                        $subtotal = $price - $price * ($discount / 100);
+                        $itemDiscount = $price * ($discount / 100);
+                        $subtotal = $price - $itemDiscount;
                     @endphp
 
                     <div class="border-b border-gray-200 p-3">
@@ -303,7 +317,7 @@
                         <div class="space-y-2 sm:space-y-3 mb-2 sm:mb-4">
                             <div class="flex justify-between text-xs sm:text-sm">
                                 <span>Subtotal ({{ $totalItems }} items)</span>
-                                <span>Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
+                                <span>Rp {{ number_format($totalPrice, 0, ',', '.') }}</span>
                             </div>
 
                             @if ($level == 'bronze' || 'silver' || 'gold' || 'platinum')
@@ -318,14 +332,14 @@
                         @if ($transaction->voucher_id)
                             <div class="flex justify-between text-green-600 text-xs sm:text-sm">
                                 <span>Diskon Voucher</span>
-                                <span>- Rp {{ number_format($transaction->discount_amount, 0, ',', '.') }}</span>
+                                <span>- Rp {{ number_format($voucherDiscountAmount, 0, ',', '.') }}</span>
                             </div>
                         @endif
                     </div>
 
                     <h3 class="font-medium mb-1 sm:mb-2 text-xs sm:text-sm">Discount</h3>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full">
+                    <div class="flex flex-col sm:grid-cols-3 gap-2 w-full">
                         <div
                             class="border rounded-lg p-2 sm:p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-gray-50">
                             <span class="text-xs sm:text-sm mb-1 sm:mb-0">Voucher</span>
@@ -345,7 +359,7 @@
                         <div
                             class="border rounded-lg p-2 sm:p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-gray-50">
                             <span class="text-xs sm:text-sm mb-1 sm:mb-0">Level discount({{ $level }})</span>
-                            <span class="text-xs sm:text-sm font-medium">{{ $xpDiscount }}%</span>
+                            <span class="text-xs sm:text-sm font-medium">{{ $xpDiscount ?? '0' }}%</span>
                         </div>
                     </div>
 
@@ -358,7 +372,7 @@
                             <div class="flex justify-between mt-2 items-center">
                                 <span class="text-sm sm:text-base md:text-lg font-bold text-gray-900">Total:</span>
                                 <input type="text" name="total_amount"
-                                    value="{{ number_format($totalAfterDiscount, 0, ',', '.') }}"
+                                    value="{{ number_format($totalAmount, 0, ',', '.') }}"
                                     class="text-sm sm:text-base md:text-lg font-bold text-[#FF8FA4] bg-transparent border border-gray-300 rounded px-2 py-1 text-right focus:outline-none focus:ring-1 focus:ring-[#FF8FA4] w-1/2 sm:w-auto"
                                     required>
                             </div>

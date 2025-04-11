@@ -19,13 +19,6 @@
                 Buat Voucher Baru
             </button>
         </div>
-
-        <x-history title="Riwayat Penukaran Point">
-            @include('admin.redemption.partials.redem-table', ['redeems' => $redeems])
-        </x-history>
-
-
-
         <!-- Daftar Voucher -->
         <x-history title="Daftar Voucher">
             @include('admin.redemption.partials.voucher-table')

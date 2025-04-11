@@ -52,60 +52,82 @@ class TransactionController extends Controller
         // Ambil data keranjang dari session
         $cart = session('cart', []);
         
-        // Ambil data voucher dari session menggunakan key yang sama dengan yang digunakan di applyVoucher
-        $selectedVoucher = session('selectedVoucher'); 
+        // Ambil data voucher dari session
         $selectedVoucherId = session('selectedVoucherId');
-        
+    
         // Hitung subtotal
         $subtotal = 0;
         foreach ($cart as $item) {
             $subtotal += $item['price'] * $item['quantity'];
         }
-        
-        // Inisialisasi discount dan total
+    
+        // Inisialisasi diskon dan total
         $cartDiscount = 0;
-        
-        // Jika ada voucher yang dipilih dan tipe-nya percentage_discount
-        if ($selectedVoucher && isset($selectedVoucher['value'])) {
-            $cartDiscount = $selectedVoucher['value']; // Nilai diskon dari session
-        }
-        
-
-        // Hitung total setelah diskon
-        $cartTotal = $subtotal - $cartDiscount;
-        
-        // Pastikan total tidak negatif
-        $cartTotal = max(0, $cartTotal);
-        // Hitung poin dan exp
-        $points = floor($cartTotal / 10000); // 1 point per Rp10.000
-        $exp = floor($cartTotal / 10000) * 100; // 100 exp per Rp10.000
-        
-        // Ambil user_voucher_id dari database jika ada
+        $cartTotal = $subtotal;
+       
+        // Ambil user_voucher_id dan tipe voucher dari database
         $userVoucherId = null;
+        $voucherType = null;
+    
         if ($selectedVoucherId) {
-            // Cari user_voucher_id yang sesuai dengan voucher_id
             $userVoucher = UserVouchers::where('voucher_id', $selectedVoucherId)
                 ->where('user_id', Auth::id())
                 ->where('is_used', 0)
+                ->with('voucher') // Ambil data relasi ke vouchers
                 ->first();
-            
+    
             if ($userVoucher) {
                 $userVoucherId = $userVoucher->id;
+                $voucherType = $userVoucher->voucher->type; // Ambil tipe dari tabel vouchers
             }
         }
+      
+        // Tentukan apakah voucher bertipe diskon atau layanan gratis
+        if ($voucherType === 'percentage_discount') {
+            $cartDiscount = $userVoucher->voucher->value; // Nilai diskon dalam persen
+            $cartTotalDiscount = $subtotal * $cartDiscount / 100;
+        } elseif ($voucherType === 'free_service') {
+            $cartTotalDiscount = $subtotal;
+             // Diskon penuh (100%)
+        } else {
+            // Jika tidak ada voucher
+            $cartTotalDiscount = 0;
+        }
         
+        
+        $total = $subtotal - $cartTotalDiscount;
+        
+        
+        // Pastikan total tidak negatif
+        $totalValue = max(0, $total);
+
+        
+        // Hitung poin dan exp hanya jika voucher bertipe diskon
+        $points = 0;
+        $exp = 0;
+        if ($voucherType == 'percentage_discount') {
+            $points = intval($totalValue / 10000); // 1 point per Rp10.000
+            $exp = floor($totalValue / 10000) * 100; // 100 exp per Rp10.000
+        }elseif($voucherType == null){
+            $points = intval($totalValue / 10000); // 1 point per Rp10.000
+            $exp = floor($totalValue / 10000) * 100; 
+        } else {
+            $points = 0;
+            $exp = 0;
+        }
         // Simpan data transaksi ke dalam tabel transactions
         $transaction = new Transactions();
-        $transaction->user_id = Auth::id(); // Dapatkan ID pengguna yang sedang login
-        $transaction->payment_status = 'pending'; // Status transaksi
-        $transaction->total_amount = $cartTotal;
-        $transaction->xp_earned = $exp; 
-        $transaction->points_earned = $points; 
-        $transaction->voucher_id = $userVoucherId; // Gunakan user_voucher_id, bukan voucher_id
-        $transaction->discount_amount = $cartDiscount; // Gunakan nilai diskon yang sudah dihitung
+        $transaction->user_id = Auth::id();
+        $transaction->payment_status = 'pending';
+        $transaction->total_amount = $totalValue;
+        $transaction->xp_earned = $exp;
+        $transaction->points_earned = $points;
+        $transaction->voucher_id = $userVoucherId;
+        $transaction->discount_amount = $cartTotalDiscount;
+
 
         $transaction->save();
-        
+    
         // Simpan detail transaksi ke dalam tabel transaction_details
         foreach ($cart as $item) {
             $transaction->transactionDetails()->create([
@@ -115,118 +137,85 @@ class TransactionController extends Controller
                 'subtotal' => $item['price'] * $item['quantity'],
             ]);
         }
-        
-        // Tandai voucher sebagai used jika digunakan
+    
+        // Tandai voucher sebagai digunakan jika digunakan
         if ($userVoucherId) {
             $userVoucher->is_used = 1;
             $userVoucher->save();
         }
-        
+    
         // Hapus data keranjang setelah transaksi disimpan
         session()->forget('cart');
-        session()->forget('selectedVoucher');
         session()->forget('selectedVoucherId');
-        
+    
         // Simpan informasi exp dan points ke session
         session(['exp' => $exp, 'points' => $points]);
-        
+    
         // Redirect ke halaman detail transaksi
         return redirect()->route('user.transaction.detail', ['id' => $transaction->id]);
     }
     
     
-public function detail($id)
-{
-    $cartItems = session()->get('cart_items', []);
-    $cartSubtotal = session()->get('subtotal', 0);
-    $transaction = Transactions::with('transactionDetails')->findOrFail($id); // Ambil data transaksi dan detailnya
-    $selectedVoucher = session()->get('selectedVoucher');
-    $selectedVoucherId = session()->get('cart_voucher', null);
-
-     // Hitung subtotal dari semua item dalam transaksi
-     $subtotal = $transaction->transactionDetails->sum('subtotal');
-
-     
-     // Ambil nilai diskon dari voucher (jika ada)
-     $voucherDiscount = $transaction->userVoucher?->voucher?->value ?? 0;
-     $voucherType = $transaction->userVoucher?->voucher?->type ?? '-';
-     $voucherName = $transaction->userVoucher?->voucher?->name ?? '-';
-     $voucherDiscountAmount = ($subtotal * $voucherDiscount) / 100;
     
     
-     //  diskon sesuai level pengguna
-     $userDiscount = $transaction->user->getDiscountLevel();
-     $level = $userDiscount['level'];
-     
-     $xpDiscount = $userDiscount['discount'];
-     $xpDiscountAmount = ($subtotal * $xpDiscount) / 100;
-     
-     //  tambahkan jumlah diskon berdasarkan voucher dan level 
-     
-     $totalDiscountAmount = $voucherDiscountAmount + $xpDiscountAmount;
-     
-     // Hitung jumlah diskon (berapa yang dipotong)
-     $discountAmount = ($subtotal * $voucherDiscount) / 100;
-      // Hitung total setelah diskon
-    $totalAfterDiscount = $subtotal - $totalDiscountAmount;
-    $totalItems = $transaction->transactionDetails->sum('quantity');
+    public function detail($id)
+    {
+        $transaction = Transactions::with(['transactionDetails', 'userVoucher.voucher'])->findOrFail($id);
+        $firstDetail = $transaction->transactionDetails->first(); // Ambil elemen pertama
+
+        if ($firstDetail) {
+            $price = $firstDetail->price;
+        } else {
+            $price = 0; // Jika tidak ada data, kasih default 0
+        }
+
+        $subtotal = $transaction->transactionDetails->sum(function ($detail) {
+            return $detail->price * $detail->quantity;
+        });
+        
+        
+        $totalItem = $transaction->transactionDetails->sum('quantity');
+        
+        // Ambil data voucher jika ada
+        $voucher = $transaction->voucher_id;       
+        $voucherType = $transaction->userVoucher->voucher->type??'-'; 
+        $voucherName = $transaction->userVoucher->voucher->name??'-';
+        $voucherDiscount = $transaction->discount_amount??'-';
+        
+        // Diskon dari level pengguna
+        $userDiscount = $transaction->user->getDiscountLevel();
+        $level = $userDiscount['level'];
+        $xpDiscount = $userDiscount['discount'];
+        $xpDiscountAmount = ($subtotal * $xpDiscount) / 100;
+        // Total diskon dari voucher dan level pengguna dan voucher
+        $totalAmount = $transaction->total_amount;
+        $totalAfterDiscount = $subtotal - $xpDiscountAmount;
+        $totalAmount = $totalAfterDiscount - $voucherDiscount; 
+
+
+        return view('user.transactions.detail-transactions', compact(
+            'transaction',
+            'voucherDiscount',
+            'xpDiscountAmount', 
+            'totalAfterDiscount',
+            'voucher',
+            'totalItem',
+            'level',
+            'xpDiscount',
+            'voucherType',
+            'voucherName',
+            'userDiscount',
+            'firstDetail',
+            'subtotal',
+            'totalAmount'
+        ));
+    }
     
-
-    // Ambil exp dan points dari session
-    $exp = session()->get('exp', 0); // Default ke 0 jika tidak ada
-    $points = session()->get('points', 0); // Default ke 0 jika tidak ada
-
-    return view('user.transactions.detail-transactions', 
-    compact(
-    'transaction',
-    'selectedVoucher',
-    'subtotal',
-    'voucherDiscount',
-    'voucherDiscountAmount',
-    'xpDiscountAmount',
-    'totalDiscountAmount',  
-    'totalAfterDiscount',
-    'exp',
-    'points',
-    'totalItems',
-    'level',
-    'xpDiscount',
-    'voucherType',
-    'voucherName'
-));
-}
 
 public function pay($id)
 {
-        $transaction = Transactions::with('transactionDetails')->findOrFail($id); // Ambil data transaksi dan detailnya
-        $selectedVoucher = session()->get('selectedVoucher');
-         // Hitung subtotal dari semua item dalam transaksi
-     $subtotal = $transaction->transactionDetails->sum('subtotal');
-
-     
-     // Ambil nilai diskon dari voucher (jika ada)
-     $voucherDiscount = $transaction->userVoucher?->voucher?->value ?? 0;
-     $voucherType = $transaction->userVoucher?->voucher?->type ?? '-';
-     $voucherName = $transaction->userVoucher?->voucher?->name ?? '-';
-     $voucherDiscountAmount = ($subtotal * $voucherDiscount) / 100;
-    
-    
-     //  diskon sesuai level pengguna
-     $userDiscount = $transaction->user->getDiscountLevel();
-     $level = $userDiscount['level'];
-     
-     $xpDiscount = $userDiscount['discount'];
-     $xpDiscountAmount = ($subtotal * $xpDiscount) / 100;
-     
-     //  tambahkan jumlah diskon berdasarkan voucher dan level 
-     
-     $totalDiscountAmount = $voucherDiscountAmount + $xpDiscountAmount;
-     
-     // Hitung jumlah diskon (berapa yang dipotong)
-     $discountAmount = ($subtotal * $voucherDiscount) / 100;
-      // Hitung total setelah diskon
-    $totalAfterDiscount = $subtotal - $totalDiscountAmount;
-    
+    $transaction = Transactions::with('transactionDetails')->findOrFail($id); // Ambil data transaksi dan detailnya
+    $subtotal = $transaction->total_amount;
     // Ubah status menjadi 'proses'
     $transaction->payment_status = 'process';
     $transaction->save();
@@ -234,8 +223,7 @@ public function pay($id)
         return view('user.transactions.pay',
          compact(
             'transaction',
-            'selectedVoucher',
-            'totalAfterDiscount'
+            'subtotal'
         ));
     }
   

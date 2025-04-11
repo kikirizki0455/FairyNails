@@ -16,9 +16,6 @@ class DashboardController extends Controller
         
         $monthlyExpenses = [1000, 2000, 1500, 1700, 1800, 1900, 2200, 2500, 2300, 2100, 2000, 1900]; 
         $user = Auth::user();// Ambil user yang sedang login
-        
-       
-
         $userWithTransactions = User::where('id', $user->id)
         ->withCount('transactions') // Menghitung jumlah transaksi
         ->withSum('transactions', 'total_amount') // Menjumlahkan total_amount dari transaksi

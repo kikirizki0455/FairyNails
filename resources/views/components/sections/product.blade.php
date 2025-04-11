@@ -1,6 +1,6 @@
 <div id="product" class="section-product mt-[100px] px-4 md:px-6 lg:px-8">
     <div class ="title">
-        <x-heading title="product"></x-heading>
+        <x-heading title="Product"></x-heading>
 
         <div class="content mt-6 md:mt-10">
             <!-- Card Container -->
@@ -26,7 +26,7 @@
 
             <!-- Button Container -->
             <div class="flex justify-center">
-                <x-button href="https://drive.google.com/file/d/16iuYzjm0OCeBatZ9gq801BOkQInhU2kV/view"
+                <x-button href="https://drive.google.com/file/d/1NCR70N4LotUuu4dTxcnXj4b-FrqhZ7m0/view"
                     title="Check Price" class="w-full md:w-auto " />
             </div>
         </div>

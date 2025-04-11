@@ -1,3 +1,4 @@
+<!-- resources/views/components/slider.blade.php -->
 <div x-data="{
     activeSlide: 1,
     totalSlides: 7,

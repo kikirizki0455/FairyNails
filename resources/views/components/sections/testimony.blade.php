@@ -20,6 +20,7 @@
         <div class="hidden md:block absolute right-0 bottom-0 w-[414px] h-[83px] bg-[#FF8FA4] opacity-20"></div>
     </div>
     <div class="slider mt-20">
-        <x-slider />
+        <!-- Panggil komponen slider -->
+        <x-slider active="testimony"></x-slider>
     </div>
 </div>

@@ -10,7 +10,12 @@ use App\Models\User;
 use App\Models\Vouchers;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel; // ✅ Panggil Excel dari Maatwebsite
-use App\Exports\TransactionsExport;  //
+use App\Exports\TransactionsExport;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use App\Models\Product;
+use App\Models\UserVouchers;
+use Illuminate\Support\Facades\DB;
 
 class TrasnsactionsController extends Controller
 {
@@ -32,8 +37,8 @@ class TrasnsactionsController extends Controller
         $query->whereDate('created_at', '<=', $request->date_to);
     }
 
-    $transactions = $query->latest()->paginate(10);
-
+    $transactions = $query->latest()->paginate(50);
+    
     return view('admin.transactions.transactions', compact('transactions'));
 }
     
@@ -46,16 +51,16 @@ class TrasnsactionsController extends Controller
     // Load relationship yang sesuai
     $query = Transactions::with(['user', 'userVoucher.voucher']);
     // atau relasi yang sesuai
+    // Hitung subtotal dari semua item dalam transaksi
+    $subtotal = $transaction->transactionDetails->sum('subtotal');
     
-     // Hitung subtotal dari semua item dalam transaksi
-     $subtotal = $transaction->transactionDetails->sum('subtotal');
-
      
      // Ambil nilai diskon dari voucher (jika ada)
      $voucherDiscount = $transaction->userVoucher?->voucher?->value ?? 0;
      $voucherType = $transaction->userVoucher?->voucher?->type ?? '-';
      $voucherName = $transaction->userVoucher?->voucher?->name ?? '-';
      $voucherDiscountAmount = ($subtotal * $voucherDiscount) / 100;
+     
     
     
      //  diskon sesuai level pengguna
@@ -70,14 +75,15 @@ class TrasnsactionsController extends Controller
      
      // Hitung jumlah diskon (berapa yang dipotong)
      $discountAmount = ($subtotal * $voucherDiscount) / 100;
- 
+     $totalAmount = $transaction->total_amount;
+
      // Hitung total setelah diskon
      $totalAfterDiscount = $subtotal - $totalDiscountAmount;
      $totalItems = $transaction->transactionDetails->sum('quantity');
     // Calculate subtotal
     $subtotal = $transaction->transactionDetails->sum('subtotal');
     $transactions = $query->latest()->paginate(10);
-   
+    
     return view('admin.transactions.bill', compact(
         'transaction',
         'subtotal',
@@ -91,17 +97,91 @@ class TrasnsactionsController extends Controller
         'voucherType',
         'voucherName',
         'xpDiscount',
-        'totalItems'
+        'totalItems',
+        'totalAmount'
         ));
 }
+
+// function store 
+public function store(Request $request)
+{
+    $cart = session('admin_cart', []);
+    if (empty($cart)) {
+        return redirect()->back()->with('error', 'Keranjang kosong');
+    }
+
+    // Ambil data dari request
+    $userId = $request->user_id;
+    $voucherId = $request->voucher_id;
+    $subtotal = $request->subtotal;
+    $discount = $request->discount;
+    $finalTotal = $request->final_total;
+
+    // Default values
+    $points = 0;
+    $xp = 0;
+
+    // Cek apakah voucher digunakan dan tipenya "free_service"
+    $isFreeService = false;
+    if ($voucherId) {
+        $voucher = Vouchers::find($voucherId);
+        if ($voucher && $voucher->type === 'free_service') {
+            $isFreeService = true;
+        }
+    }
+
+    // Jika bukan free_service, hitung point dan xp
+    if (!$isFreeService) {
+        $points = floor($finalTotal / 10000); // Setiap 10rb dapat 1 poin
+        $xp = floor($finalTotal / 10000) * 100; // Setiap 10rb dapat 100 XP
+    }
+
+    // Simpan transaksi
+    $transaction = Transactions::create([
+        'invoice_number' => 'INV-' . time(),
+        'user_id' => $userId,
+        'voucher_id' => $voucherId,
+        'discount_amount' => $discount,
+        'total_amount' => $finalTotal,
+        'points_earned' => $points,
+        'xp_earned' => $xp,
+    ]);
+    
+    // Update payment status
+    $transaction->payment_status = 'process';
+    $transaction->save(); // <- WAJIB dipanggil biar update masuk ke DB
+    
+    // Simpan detail transaksi
+    foreach ($cart as $item) {
+        $price = $isFreeService ? 0 : $item['price'];
+        $subtotalItem = $price * $item['quantity'];
+
+        $transaction->transactionDetails()->create([
+            'product_id' => $item['product_id'],
+            'price' => $price,
+            'quantity' => $item['quantity'],
+            'subtotal' => $subtotalItem,
+        ]);
+    }
+
+    // Clear cart setelah transaksi
+    session()->forget('admin_cart');
+
+    return redirect()->route('admin.transactions.show', $transaction->id)
+        ->with('success', 'Transaksi berhasil dibuat!');
+}
+
+
 
     /**
      * Update the specified transaction status.
      */
-    public function updateStatus(Request $request, Transactions $transaction)
+    
+
+public function updateStatus(Request $request, Transactions $transaction)
 {
     $request->validate([
-        'status' => 'required|in:pending,completed,cancelled',
+        'status' => 'required|in:pending,completed,cancelled,process',
     ]);
 
     // Update status transaksi
@@ -110,21 +190,31 @@ class TrasnsactionsController extends Controller
 
     // Jika transaksi selesai, tambahkan XP dan Points ke user
     if ($request->status === 'completed') {
-        $user = $transaction->user; // Pastikan ada relasi ke model User
+        $user = $transaction->user;
 
         if ($user) {
             // Tambahkan XP user
             $xpEarned = $transaction->xp_earned;
-            app(AdminUserController::class)->updateUserExp($user->id, $xpEarned);
+            $user->exp += $xpEarned;
+            $user->save();
 
-            // Tambahkan Points ke user (tidak ada batasan)
+            // Update level user dari XP
+            $user->updateLevelFromXP();
+
+            // Tambahkan Points ke user
             $pointsEarned = $transaction->points_earned;
             $user->points += $pointsEarned;
             $user->save();
+        }
 
-            // Terapkan diskon ke total harga
-            $transaction->total_amount = $this->applyDiscount($user->id, $transaction->total_amount);
-            $transaction->save();
+        // Tandai user_voucher sebagai sudah digunakan
+        if ($transaction->voucher_id && $transaction->user_id) {
+            DB::table('user_vouchers')
+                ->where('user_id', $transaction->user_id)
+                ->where('voucher_id', $transaction->voucher_id)
+                ->where('is_used', 0)
+                ->limit(1) // untuk jaga-jaga biar nggak lebih dari satu
+                ->update(['is_used' => 1]);
         }
     }
 
@@ -133,11 +223,10 @@ class TrasnsactionsController extends Controller
 }
 
 
-
-    /**
+    
+        /**
      * Print the transaction receipt.
      */
-  
      public function updateTotal(Request $request, Transactions $transaction)
      {
          $request->validate([
@@ -173,31 +262,244 @@ class TrasnsactionsController extends Controller
     return $finalPrice;
 }
 
-public function exportExcel(Request $request)
+public function export(Request $request)
 {
-    try {
-        $selectedIds = $request->input('selected_transactions', []);
-        
-        // Jika tidak ada transaksi yang dipilih
-        if (empty($selectedIds)) {
-            return redirect()->back()->with('error', 'Silakan pilih minimal satu transaksi untuk di-export');
-        }
-        
-        // Ambil transaksi yang dipilih
-        $selectedTransactions = transactions::whereIn('id', $selectedIds)
-                                ->with(['user', 'userVoucher.voucher'])
-                                ->get();
-        
-        if ($selectedTransactions->isEmpty()) {
-            return redirect()->back()->with('error', 'Tidak ada data transaksi yang dapat di-export');
-        }
-        
-        $fileName = 'transaksi_' . date('Y-m-d_H-i-s') . '.xlsx';
-        
-        return Excel::download(new TransactionsExport($selectedTransactions), $fileName);
-    } catch (\Exception $e) {
-        return redirect()->back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+    // Validasi input transaksi yang dipilih
+    $selectedTransactions = $request->input('selected_transactions', []);
+    
+    // Query transaksi yang dipilih
+    $transactions = $selectedTransactions 
+        ? Transactions::with('user', 'userVoucher.voucher')->whereIn('id', $selectedTransactions)->get()
+        : Transactions::with('user', 'userVoucher.voucher')->get();
+
+    // Buat spreadsheet baru
+    $spreadsheet = new Spreadsheet();
+    $sheet = $spreadsheet->getActiveSheet();
+
+    // Tambahkan header dengan styling
+    $headers = [
+        'ID',
+        'Nomor Invoice', 
+        'Pelanggan', 
+        'Total', 
+        'Voucher', 
+        'Point', 
+        'Status Pembayaran', 
+        'Tanggal'
+    ];
+    
+    // Cara Modern dengan Named Ranges
+    $sheet->fromArray($headers, null, 'A1');
+
+    // Styling header
+    $sheet->getStyle('A1:H1')->getFont()->setBold(true);
+    $sheet->getStyle('A1:H1')->getFill()
+        ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+        ->getStartColor()->setARGB('DDDDDDDD');
+
+    // Tulis data transaksi
+    $data = $transactions->map(function($transaction) {
+        return [
+            $transaction->id,
+            $transaction->invoice_number,
+            $transaction->user?->name ?? 'N/A',
+            $transaction->total_amount,
+            ucfirst(str_replace('_', ' ', $transaction->userVoucher?->voucher?->type ?? 'Tanpa Voucher')),
+            $transaction->points_earned,
+            ucfirst($transaction->payment_status),
+            $transaction->created_at->format('d M Y H:i')
+        ];
+    })->toArray();
+
+    // Tambahkan data ke spreadsheet mulai dari baris ke-2
+    $sheet->fromArray($data, null, 'A2');
+
+    // Auto-size kolom
+    foreach (range('A', 'H') as $columnID) {
+        $sheet->getColumnDimension($columnID)->setAutoSize(true);
     }
+
+    // Simpan file
+    $filename = 'Laporan_Transaksi_' . now()->format('YmdHis') . '.xlsx';
+    $filepath = storage_path('app/exports/' . $filename);
+    
+    // Pastikan direktori ada
+    if (!file_exists(storage_path('app/exports'))) {
+        mkdir(storage_path('app/exports'), 0755, true);
+    }
+
+    $writer = new Xlsx($spreadsheet);
+    $writer->save($filepath);
+
+    // Download file
+    return response()->download($filepath, $filename, [
+        'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ])->deleteFileAfterSend(true);
+}
+
+
+
+public function create() {
+    $products = Product::all();
+
+    // Ambil transaksi terakhir
+    $lastTransaction = Transactions::latest('id')->first();
+    $nextId = $lastTransaction ? $lastTransaction->id + 1 : 1;
+
+    // Format ID Transaksi
+    $customTransactionId = 'TRX-' . str_pad($nextId, 3, '0', STR_PAD_LEFT);
+
+    return view('admin.transactions.create', compact('products', 'customTransactionId'));
+}
+
+
+
+
+public function addToCart(Request $request)
+{
+    $product = Product::findOrFail($request->product_id);
+    $cart = session()->get('admin_cart', []);
+   
+    if(isset($cart[$product->id])) {
+        $cart[$product->id]['quantity'] += $request->quantity;
+    } else {
+        $cart[$product->id] = [
+            "product_id" => $product->id,        
+            "name" => $product->name,
+            "quantity" => $request->quantity,
+            "price" => $product->price,
+        ];
+    }
+
+    session()->put('admin_cart', $cart);
+    return redirect()->back()->with('success', 'Produk ditambahkan ke keranjang');
+}
+
+public function checkout(Request $request)
+{
+   
+    $request->validate([
+        'user_id' => 'required|exists:users,id',
+        'voucher_id' => 'nullable|exists:user_vouchers,id'
+    ]);
+
+    $cart = session('admin_cart', []);
+    if (empty($cart)) {
+        return redirect()->back()->with('error', 'Keranjang kosong, tidak bisa melakukan checkout.');
+    }
+    
+    $user = User::find($request->user_id);
+    
+    // Hitung subtotal
+    $subtotal = 0;
+    foreach ($cart as $item) {
+        $subtotal += $item['price'] * $item['quantity'];
+    }
+
+    // Proses voucher jika ada
+    $voucherDiscount = 0;
+    if ($request->voucher_id) {
+        $userVoucher = UserVouchers::with('voucher')
+            ->where('id', $request->voucher_id)
+            ->where('user_id', $request->user_id)
+            ->where('is_used', 0)
+            ->first();
+
+        if ($userVoucher) {
+            if ($userVoucher->voucher->type === 'percentage_discount') {
+                $voucherDiscount = ($subtotal * $userVoucher->voucher->value) / 100;
+            } elseif ($userVoucher->voucher->type === 'free_service') {
+                $voucherDiscount = $subtotal;
+            }
+        }
+    }
+
+    $totalAmount = $subtotal - $voucherDiscount;
+    
+    // Hitung points dan exp
+    $points = intval($totalAmount / 10000);
+    $exp = floor($totalAmount / 10000) * 100;
+
+    // Buat transaksi
+    $transaction = Transactions::create([
+        'user_id' => $request->user_id,
+        'total_amount' => $totalAmount,
+        'points_earned' => $points,
+        'xp_earned' => $exp,
+        'voucher_id' => $request->voucher_id,
+        'discount_amount' => $voucherDiscount,
+        'payment_status' => 'completed'
+    ]);
+
+    // Simpan detail transaksi
+    foreach ($cart as $item) {
+        $transaction->transactionDetails()->create([
+            'product_id' => $item['id'],
+            'quantity' => $item['quantity'],
+            'price' => $item['price'],
+            'subtotal' => $item['price'] * $item['quantity']
+        ]);
+    }
+
+    // Update status voucher jika digunakan
+    if ($request->voucher_id && $userVoucher) {
+        $userVoucher->is_used = 1;
+        $userVoucher->save();
+    }
+
+    // Bersihkan keranjang
+    session()->forget('admin_cart');
+
+    return redirect()->route('admin.transactions.show', $transaction->id)
+        ->with('success', 'Transaksi berhasil dibuat');
+}
+
+public function removeFromCart(Request $request)
+{
+    $cart = session()->get('admin_cart', []);
+    $cartId = $request->input('cart_id');
+
+    if (isset($cart[$cartId])) {
+        unset($cart[$cartId]);
+        session()->put('admin_cart', $cart);
+        return redirect()->back()->with('success', 'Item berhasil dihapus dari keranjang');
+    }
+
+    return redirect()->back()->with('error', 'Item tidak ditemukan');
+}
+
+public function clearCart()
+{
+    session()->forget('admin_cart');
+    return redirect()->back()->with('success', 'Keranjang berhasil dikosongkan');
+}
+
+public function getUserVouchers($userId)
+{
+    $userVouchers = UserVouchers::where('user_id', $userId)
+        ->where('is_used', 0)
+        ->whereDate('expire_date', '>=', now())
+        ->with(['voucher' => function($query) {
+            $query->select('id', 'name', 'type', 'value', 'minimum_transaction');
+        }])
+        ->get()
+        ->map(function ($userVoucher) {
+            if ($userVoucher->voucher) {
+                return [
+                    'id' => $userVoucher->voucher_id, // Menggunakan voucher_id karena ini yang akan digunakan di transaksi
+                    'name' => $userVoucher->voucher->name,
+                    'type' => $userVoucher->voucher->type,
+                    'value' => $userVoucher->voucher->value,
+                    'minimum_transaction' => $userVoucher->voucher->minimum_transaction
+                ];
+            }
+        })
+        ->filter(); // Menghapus nilai null jika ada voucher yang tidak ditemukan
+
+    return response()->json($userVouchers);
 }
 
 }
+
+
+

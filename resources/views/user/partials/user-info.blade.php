@@ -18,13 +18,19 @@
                          <span class="text-sm text-gray-500">Level</span>
                          <div class="flex items-center mt-1">
                              <span class="px-2 py-1 bg-pink-100 text-pink-800 rounded-full text-xs font-semibold">
-                                 @if (auth()->user()->exp < 3001)
-                                     Silver
-                                 @elseif(auth()->user()->exp < 7001)
-                                     Gold
-                                 @else
-                                     Platinum
-                                 @endif
+                                 @php
+                                     $exp = auth()->user()->exp;
+                                     $level = 'Bronze'; // Default level
+
+                                     if ($exp >= 1000 && $exp < 3000) {
+                                         $level = 'Silver';
+                                     } elseif ($exp >= 3000 && $exp < 7000) {
+                                         $level = 'Gold';
+                                     } elseif ($exp >= 7000) {
+                                         $level = 'Platinum';
+                                     }
+                                 @endphp
+                                 {{ $level }}
                              </span>
                              <span class="ml-2 text-gray-700">{{ auth()->user()->exp }} XP</span>
                          </div>
@@ -42,9 +48,11 @@
                          <span class="text-sm text-gray-500">Diskon Member</span>
                          <div class="flex items-center mt-1">
                              <span class="text-lg font-bold text-green-600">
-                                 @if (auth()->user()->exp < 3001)
+                                 @if (auth()->user()->exp < 1000)
+                                     0%
+                                 @elseif(auth()->user()->exp < 3000)
                                      3%
-                                 @elseif(auth()->user()->exp < 7001)
+                                 @elseif(auth()->user()->exp < 7000)
                                      5%
                                  @else
                                      8%

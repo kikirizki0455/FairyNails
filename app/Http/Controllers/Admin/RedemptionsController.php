@@ -23,7 +23,6 @@ class RedemptionsController extends Controller
         return view('admin.product.addProduct');
     }
 
-
     public function store(Request $request)
     {
         // Validasi input
@@ -66,4 +65,19 @@ class RedemptionsController extends Controller
         return redirect()->route('admin.redeem')
             ->with('success', 'Voucher berhasil ditambahkan!');
     }
+
+    public function removeVoucher($id)
+{
+    try {
+        // Cari voucher berdasarkan ID
+        $userVoucher = Vouchers::findOrFail($id);
+
+        // Hapus voucher
+        $userVoucher->delete();
+
+        return redirect()->route('admin.redeem')->with('success', 'Voucher berhasil dihapus.');
+    } catch (\Exception $e) {
+        return redirect()->route('admin.redeem')->with('error', 'Terjadi kesalahan saat menghapus voucher.');
+    }
+}
 }

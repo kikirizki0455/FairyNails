@@ -31,11 +31,11 @@
                 <div class="border-t border-b py-4 my-4">
                     <div class="flex justify-between flex-wrap mb-2">
                         <span class="text-gray-600">Total Pembayaran</span>
-                        <span class="font-bold text-lg">Rp {{ number_format($totalAfterDiscount, 0, ',', '.') }}</span>
+                        <span class="font-bold text-lg">Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
                     </div>
                     <div class="flex justify-between flex-wrap">
                         <span class="text-gray-600">ID Pesanan</span>
-                        <span>{{ $transaction->id }}</span>
+                        <span>{{ $transaction->invoice_number }}</span>
                     </div>
                 </div>
 

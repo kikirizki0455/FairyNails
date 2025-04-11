@@ -50,7 +50,7 @@
         // Tambahkan marker
         L.marker(location).addTo(map)
             .bindPopup(
-                '<b>Fairy Nails Art</b><br>Jl. Kaktus I No.75, Rancaekek Wetan, Kec. Rancaekek, Kabupaten Bandung, Jawa Barat 40394<br>No. Telepon: 085157226285'
+                '<b>Fairy Nails</b><br>Jl. Kaktus I No.75, Rancaekek Wetan, Kec. Rancaekek, Kabupaten Bandung, Jawa Barat 40394<br>No. Telepon: +62 895 4042 04495'
             )
             .openPopup();
     }

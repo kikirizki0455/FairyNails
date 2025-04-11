@@ -51,4 +51,20 @@ public function transactionDetails()
         
         return $query;
     }
+
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::creating(function ($transaction) {
+            $transaction->invoice_number = self::generateInvoiceNumber($transaction->id);
+        });
+    }
+
+    public static function generateInvoiceNumber($id)
+    {
+        $prefix = strtoupper(substr(md5($id), 0, 2)); // Ambil 2 huruf pertama dari hash ID
+        $random = strtoupper(substr(md5(uniqid()), 0, 2)); // 2 karakter acak
+        return "{$prefix}{$id}{$random}";
+    }
 }

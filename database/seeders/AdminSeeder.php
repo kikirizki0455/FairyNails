@@ -14,12 +14,25 @@ class AdminSeeder extends Seeder
      */
     public function run(): void
     {
+        // DB::table('users')->insert([
+        //     'name' => 'admin',
+        //     'email' => 'admin@example',
+        //     'password' => Hash::make('password'),
+        //     'role' => 'admin',
+        //     'birthdate' =>'2000-01-01',
+        //     'phone'=>'08123456789',
+        //     'address' => 'Jl. Contoh, No. 123, Jakarta Selatan',
+        //     'gender' => 'male',
+        //     'created_at' => now(),
+        //     'updated_at' => now(),
+
+        // ]);
         DB::table('users')->insert([
-            'name' => 'admin',
-            'email' => 'admin@example',
-            'password' => Hash::make('password'),
+            'name' => 'Fairy Nails',
+            'email' => 'fairynailsid@gmail.com',
+            'password' => Hash::make('fairynails27femmy'),
             'role' => 'admin',
-            'birthdate' =>'2000-01-01',
+            'birthdate' =>'2001-05-27',
             'phone'=>'08123456789',
             'address' => 'Jl. Contoh, No. 123, Jakarta Selatan',
             'gender' => 'male',

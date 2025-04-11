@@ -68,5 +68,8 @@ class RedemptionController extends Controller
 
         return redirect()->back()->with('success', 'Voucher berhasil ditukar!');
     }
+
+    
+
  
 }
