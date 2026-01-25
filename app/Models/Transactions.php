@@ -22,19 +22,19 @@ class Transactions extends Model
     {
         return $this->belongsTo(User::class, 'user_id', 'id');
     }
+
     public function voucher()
     {
-        return $this->belongsTo(Vouchers::class, 'voucher_id'); // pastikan nama kolom foreign key sudah benar
+        return $this->belongsTo(Vouchers::class, 'voucher_id');
     }
+
     public function userVoucher()
-{
-    return $this->belongsTo(UserVouchers::class, 'voucher_id');
-    // Pastikan nama kolom foreign key ('user_voucher_id') sesuai dengan 
-    // kolom yang ada di tabel transactions
-}
+    {
+        // Relasi ke UserVouchers berdasarkan voucher_id (yang sekarang menyimpan user_vouchers.id)
+        return $this->belongsTo(UserVouchers::class, 'voucher_id', 'id');
+    }
 
-
-public function transactionDetails()
+    public function transactionDetails()
     {
         return $this->hasMany(TransactionDetail::class, 'transaction_id', 'id');
     }
@@ -57,7 +57,10 @@ public function transactionDetails()
         parent::boot();
 
         static::creating(function ($transaction) {
-            $transaction->invoice_number = self::generateInvoiceNumber($transaction->id);
+            // Hanya generate invoice_number jika belum ada
+            if (!$transaction->invoice_number) {
+                $transaction->invoice_number = 'INV-' . strtoupper(uniqid());
+            }
         });
     }
 

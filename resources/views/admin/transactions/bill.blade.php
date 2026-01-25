@@ -135,6 +135,12 @@
                         <h3 class="text-xs sm:text-sm md:text-base font-semibold text-gray-700">Informasi Voucher</h3>
                         <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 md:gap-4">
                             <div>
+                                <p class="text-xs sm:text-sm text-gray-500">Nama Voucher</p>
+                                <p class="font-medium text-xs sm:text-sm md:text-base">
+                                    {{ $transaction->userVoucher?->voucher?->name ?? 'N/A' }}
+                                </p>
+                            </div>
+                            <div>
                                 <p class="text-xs sm:text-sm text-gray-500">Tipe Voucher</p>
                                 <p class="font-medium text-xs sm:text-sm md:text-base">
                                     {{ ucfirst(str_replace('_', ' ', $transaction->userVoucher?->voucher?->type ?? 'tidak ada')) }}
@@ -312,89 +318,123 @@
             </div>
 
             <div class="p-3 sm:p-4 md:p-6 bg-gray-50">
-                <div class="flex flex-col items-end">
-                    <div class="w-full md:w-1/3 space-y-1 sm:space-y-2">
-                        <div class="space-y-2 sm:space-y-3 mb-2 sm:mb-4">
-                            <div class="flex justify-between text-xs sm:text-sm">
-                                <span>Subtotal ({{ $totalItems }} items)</span>
-                                <span>Rp {{ number_format($totalPrice, 0, ',', '.') }}</span>
+                <div class="flex flex-col w-full">
+                    <!-- Detail Breakdown -->
+                    <div class="w-full space-y-2 sm:space-y-3">
+                        <!-- Header Ringkasan -->
+                        <h3 class="font-bold text-sm sm:text-base text-gray-900 mb-3">Ringkasan Pembayaran</h3>
+                        
+                        <!-- Detail Item -->
+                        <div class="bg-white rounded-lg p-2 sm:p-3 space-y-2 border border-gray-200 mb-3">
+                            <div class="flex justify-between text-xs sm:text-sm font-medium">
+                                <span class="text-gray-600">Detail Item:</span>
                             </div>
-
-                            {{-- @if ($level == 'bronze' || 'silver' || 'gold' || 'platinum')
-                                <div class="flex justify-between text-green-600 text-xs sm:text-sm">
-                                @else
-                                    <div class="flex justify-between text-black text-xs sm:text-sm">
-                            @endif --}}
-                            {{-- <span>Discount Level ({{ $level }})</span> --}}
-                            {{-- <span>- Rp {{ number_format($xpDiscountAmount, 0) }}</span> --}}
+                            @php $itemCount = 1; @endphp
+                            @foreach ($transaction->transactionDetails as $detail)
+                                @php
+                                    $itemPrice = $detail->price * $detail->quantity;
+                                @endphp
+                                <div class="flex justify-between text-xs sm:text-sm text-gray-600 pl-2 border-l-2 border-gray-300 gap-2">
+                                    <span class="truncate">{{ $itemCount }}. {{ $detail->product->name ?? 'Produk' }} ({{ $detail->quantity }}x)</span>
+                                    <span class="font-medium text-gray-900 whitespace-nowrap">Rp {{ number_format($itemPrice, 0, ',', '.') }}</span>
+                                </div>
+                                @php $itemCount++; @endphp
+                            @endforeach
                         </div>
 
-                        @if ($transaction->voucher_id)
-                            <div class="flex justify-between text-green-600 text-xs sm:text-sm">
-                                <span>Diskon Voucher</span>
-                                <span>- Rp {{ number_format($voucherDiscountAmount, 0, ',', '.') }}</span>
+                        <!-- Subtotal Semua Item -->
+                        <div class="flex justify-between text-xs sm:text-sm font-semibold text-gray-900 bg-white rounded-lg p-2 sm:p-3 border border-gray-300 gap-2">
+                            <span>Total Item:</span>
+                            <span class="whitespace-nowrap">Rp {{ number_format($subtotal, 0, ',', '.') }}</span>
+                        </div>
+
+                        <!-- Diskon Level -->
+                        @if ($levelDiscountPercentage > 0)
+                            <div class="flex justify-between text-xs sm:text-sm text-blue-600 font-medium bg-blue-50 rounded-lg p-2 sm:p-3 border border-blue-200 gap-2">
+                                <span>Diskon Level ({{ $userLevel }} - {{ $levelDiscountPercentage }}%)</span>
+                                <span class="whitespace-nowrap">- Rp {{ number_format($levelDiscountAmount, 0, ',', '.') }}</span>
                             </div>
                         @endif
-                    </div>
 
-                    <h3 class="font-medium mb-1 sm:mb-2 text-xs sm:text-sm">Discount</h3>
+                        <!-- Diskon Voucher -->
+                        @if ($voucherType)
+                            <div class="bg-white rounded-lg p-2 sm:p-3 border border-green-200 mb-3">
+                                <div class="flex justify-between text-xs sm:text-sm font-medium mb-2 pb-2 border-b border-green-100">
+                                    <span class="text-gray-700">Info Voucher:</span>
+                                </div>
+                                <div class="space-y-1">
+                                    <div class="flex justify-between text-xs sm:text-sm text-gray-600 gap-2">
+                                        <span>Nama:</span>
+                                        <span class="font-medium text-gray-900 text-right">{{ $voucherName }}</span>
+                                    </div>
+                                    <div class="flex justify-between text-xs sm:text-sm text-gray-600 gap-2">
+                                        <span>Tipe:</span>
+                                        <span class="font-medium text-gray-900 text-right">
+                                            @if ($voucherType === 'percentage_discount')
+                                                <span class="inline-block bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs">Diskon {{ $voucherValue }}%</span>
+                                            @elseif ($voucherType === 'free_service')
+                                                <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded text-xs">Gratis Layanan</span>
+                                            @else
+                                                <span class="inline-block bg-gray-100 text-gray-800 px-2 py-1 rounded text-xs">-</span>
+                                            @endif
+                                        </span>
+                                    </div>
+                                    <div class="flex justify-between text-xs sm:text-sm text-green-600 font-medium gap-2 pt-1 border-t border-green-100">
+                                        <span>Diskon Voucher</span>
+                                        <span class="whitespace-nowrap">- Rp {{ number_format($voucherDiscountAmount, 0, ',', '.') }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
 
-                    <div class="flex flex-col sm:grid-cols-3 gap-2 w-full">
-                        <div
-                            class="border rounded-lg p-2 sm:p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-gray-50">
-                            <span class="text-xs sm:text-sm mb-1 sm:mb-0">Voucher</span>
-                            <span class="text-xs sm:text-sm font-medium">{{ $voucherName }}</span>
+                        <!-- Total Diskon -->
+                        @php
+                            $totalDiscountShown = $levelDiscountAmount + $voucherDiscountAmount;
+                        @endphp
+                        @if ($totalDiscountShown > 0)
+                            <div class="flex justify-between text-xs sm:text-sm font-semibold text-red-600 bg-red-50 rounded-lg p-2 sm:p-3 border border-red-300 gap-2">
+                                <span>Total Diskon:</span>
+                                <span class="whitespace-nowrap">- Rp {{ number_format($totalDiscountShown, 0, ',', '.') }}</span>
+                            </div>
+                        @endif
+
+                        <!-- Total Akhir -->
+                        <div class="flex justify-between text-sm sm:text-base lg:text-lg font-bold text-white bg-gradient-to-r from-[#FF8FA4] to-[#F542C8] rounded-lg p-3 sm:p-4 border-2 border-[#FF8FA4] gap-2">
+                            <span>Total Bayar:</span>
+                            <span class="whitespace-nowrap">Rp {{ number_format($totalAmount, 0, ',', '.') }}</span>
                         </div>
-                        <div
-                            class="border rounded-lg p-2 sm:p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-gray-50">
-                            <h3 class="text-xs sm:text-sm mb-1 sm:mb-0">
-                                Tipe Voucher
-                            </h3>
-                            @if ($voucherType == 'percentage_discount')
-                                <span class="text-xs sm:text-sm font-medium">Dison Voucher</span>
-                            @elseif($voucherType == 'free_service')
-                                <span class="text-xs sm:text-sm font-medium">Layanan Gratis asd</span>
-                            @else
-                                <span class = "text-xs sm:text-sm font-medium">-</span>
+                    </div>
+                </div>
+
+                <!-- Form untuk input total -->
+                <form action="{{ route('admin.transactions.update-total', $transaction->id) }}" method="POST"
+                    class="w-full mt-4">
+                    @csrf
+                    @method('PUT')
+                    <div class="pt-3 border-t border-gray-200">
+                        <div class="flex flex-col sm:flex-row sm:justify-end mt-3 items-start sm:items-center gap-2">
+                            <span class="text-xs sm:text-sm font-medium text-gray-600 whitespace-nowrap">Edit Total (jika perlu):</span>
+                            <input type="text" name="total_amount"
+                                value="{{ number_format($totalAmount, 0, ',', '.') }}"
+                                class="text-sm sm:text-base font-bold text-[#FF8FA4] bg-transparent border border-gray-300 rounded px-2 sm:px-3 py-2 text-right focus:outline-none focus:ring-2 focus:ring-[#FF8FA4] w-full sm:w-auto min-w-fit"
+                                required>
+                        </div>
+                        <div class="flex flex-col sm:flex-row justify-end mt-3 gap-2">
+                            @if ($transaction->payment_status === 'pending' || $transaction->payment_status === 'process')
+                                <button type="button" onclick="resetTotal()"
+                                    class="w-full sm:w-auto px-3 py-2 sm:px-4 text-xs sm:text-sm bg-gray-200 text-gray-700 rounded hover:bg-gray-300 transition">
+                                    Reset
+                                </button>
+                                <button type="submit"
+                                    class="w-full sm:w-auto px-3 py-2 sm:px-4 text-xs sm:text-sm bg-[#FF8FA4] text-white rounded hover:bg-[#e07b92] transition">
+                                    Simpan
+                                </button>
+                            @elseif ($transaction->payment_status === 'completed')
+                                <p class="text-xs sm:text-sm text-green-600 font-medium">✓ Pembayaran Selesai</p>
                             @endif
                         </div>
-                        <div
-                            class="border rounded-lg p-2 sm:p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between bg-gray-50">
-                            {{-- <span class="text-xs sm:text-sm mb-1 sm:mb-0">Level discount({{ $level }})</span> --}}
-                            <span class="text-xs sm:text-sm font-medium">{{ $xpDiscount ?? '0' }}%</span>
-                        </div>
                     </div>
-                    
-                    <!-- Form untuk input total -->
-                    <form action="{{ route('admin.transactions.update-total', $transaction->id) }}" method="POST"
-                        class="w-full">
-                        @csrf
-                        @method('PUT')
-                        <div class="pt-2 border-t border-gray-200 mt-2">
-                            <div class="flex justify-between mt-2 items-center">
-                                <span class="text-sm sm:text-base md:text-lg font-bold text-gray-900">Total:</span>
-                                <input type="text" name="total_amount"
-                                    value="{{ number_format($totalAmount, 0, ',', '.') }}"
-                                    class="text-sm sm:text-base md:text-lg font-bold text-[#FF8FA4] bg-transparent border border-gray-300 rounded px-2 py-1 text-right focus:outline-none focus:ring-1 focus:ring-[#FF8FA4] w-1/2 sm:w-auto"
-                                    required>
-                            </div>
-                            <div class="flex justify-end mt-2 space-x-2">
-                                @if ($transaction->payment_status === 'pending' || $transaction->payment_status === 'process')
-                                    <button type="button" onclick="resetTotal()"
-                                        class="px-2 py-1 sm:px-4 sm:py-2 text-xs sm:text-sm bg-gray-200 text-gray-700 rounded hover:bg-gray-300">
-                                        Reset
-                                    </button>
-                                    <button type="submit"
-                                        class="px-2 py-1 sm:px-4 sm:py-2 text-xs sm:text-sm bg-[#FF8FA4] text-white rounded hover:bg-[#e07b92]">
-                                        Simpan
-                                    </button>
-                                @elseif ($transaction->payment_status === 'completed')
-                                    <p class="text-xs sm:text-sm text-green-800">Pembayaran Telah Selesai</p>
-                                @endif
-                            </div>
-                        </div>
-                    </form>
-                </div>
+                </form>
             </div>
         </div>
 
